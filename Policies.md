@@ -1,4 +1,7 @@
 # Policies
+ 
+근거: `docs/domain/반려동물병원예약-정책정리본.md` v8 · 최종 개정 2026-07-24. 이 문서는 그 요약이며, 정본과 어긋나면 정본을 따릅니다. 상태 머신·API 상세는 SA 문서(`docs/architecture/DoctorPet-SA.md`)를 정본으로 합니다.
+ 
 ---
  
 ## 1. 회원/인증 정책
@@ -168,6 +171,7 @@ CONFIRMED →            ↘ NO_SHOW(체크인 없이 그레이스타임 경과)
  
 - 정본: `docs/domain/반려동물병원예약-정책정리본.md`, `docs/architecture/DoctorPet-SA.md`
 - Entity 구조와 확정된 설계 결정: [[ERD]], [[ERD Spec Decisions]]
+- 상태 전이 다이어그램·조합표: [[State Transitions]]
 - API 목록: [[API Contracts]]
 - 동시성·캐싱: [[Concurrency Strategy]], [[Caching Strategy]]
 - 실제 작업 단위: [[Issue Plan]]
