@@ -1,6 +1,6 @@
 # API 계약
  
-Issue 생성 전 검토용 API 목록입니다. 요청/응답 상세, 에러코드, 상태 전이 조건은 `docs/architecture/DoctorPet-SA.md` §8이 정본이며, 이 문서는 그 요약입니다. 정책 배경은 [[Policies]](정책 결정 사항), Entity 관계는 [[ERD]]를 함께 확인합니다.
+Issue 생성 전 검토용 API 목록입니다. 요청/응답 상세, 에러코드, 상태 전이 조건은 `docs/architecture/DoctorPet-SA.md` §8이 정본이며, 이 문서는 그 요약입니다. 정책 배경은 [[Policies]], Entity 관계는 [[ERD]]를 함께 확인합니다.
  
 ## 공통 규칙
  
@@ -53,7 +53,9 @@ Issue 생성 전 검토용 API 목록입니다. 요청/응답 상세, 에러코�
 |---|---|---|---|
 | POST | `/api/ai/consultations` | 증상 기반 진료역량 추천·검색 | 공개(임시 정보 허용) |
  
-요청 `{ symptomText, species?, region? }`. 응답 `{ structured: { possibleFocusAreas, requiredCapabilities, urgencyLevel, preVisitCheckpoints, recommendVetVisit }, hospitals: [...], disclaimer, message }`. `disclaimer`는 서버가 항상 고정 주입합니다. AI 장애 시 `structured` 없이 `fallback=true` + 직접 검색 유도.
+요청 `{ symptomText, species?, region? }`. 응답 `{ structured: { possibleFocusAreas, requiredCapabilities, urgencyLevel, preVisitCheckpoints, recommendVetVisit }, hospitals: [...], disclaimer, message }`. `disclaimer`는 서버가 항상 고정 주입합니다.
+ 
+> **[결정 필요 — 문서 충돌]** 검색/예약 API 실패(타임아웃 등) 시 안내 응답을 누가 만드는지 정본 간 표현이 다릅니다. PRD §5-4·정책 §3.9는 실패 컨텍스트를 LLM에 전달해 안내를 생성한다고 되어 있고, SA §8-4·§9-5는 `structured` 없이 서버가 `fallback=true` + 고정 문구로 직접 검색을 유도한다고 되어 있습니다. 팀 합의 전까지는 이 실패 응답 로직을 구현하지 않습니다. 상세는 [[Policies]], [[ERD Spec Decisions]] #8-1 참고.
  
 ## 예약 (보호자)
  
