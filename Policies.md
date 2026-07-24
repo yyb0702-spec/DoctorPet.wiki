@@ -99,7 +99,7 @@ CONFIRMED →            ↘ NO_SHOW(체크인 없이 그레이스타임 경과)
  
 **결제 실패 원인별 처리**
 - 결과 미확정(타임아웃): 별도 상태 없이 `PENDING` 유지 → 정산 스케줄러가 단건 조회로 `PAID`/`OFFLINE_REQUIRED` 확정(무조건 재시도는 이중 청구 위험).
-- 재시도 유효(네트워크·타임아웃·일시 장애): 단건 조회 후 제한 횟수 재시도(지수 백오프) → 소진 시 `OFFLINE_REQUIRED`.
+- 재시도 유효(네트워크·타임아웃·일시 장애): 단건 조회 후 최대 3회 재시도(지수 백오프) → 소진 시 `OFFLINE_REQUIRED`.
 - 재시도 무의미(한도초과·정지·빌링키 만료): 즉시 `OFFLINE_REQUIRED`.
 **오프라인 정산**: `PATCH /api/hospital/payments/{paymentId}/offline-settle`, 전제 `Payment.status==OFFLINE_REQUIRED`, 처리 후 `OFFLINE_PAID`, 결제 방식·처리 병원·시간·담당자 기록, 이후 자동 재시도 파이프라인 중단. 예약은 `TREATMENT_COMPLETED` 유지 — "결제완료" 표시는 예약+결제 상태 조합으로 계산.
  
@@ -153,7 +153,7 @@ CONFIRMED →            ↘ NO_SHOW(체크인 없이 그레이스타임 경과)
 | 예약 동시성 제어 | 낙관적 락(조건부 UPDATE는 비교 기준선) |
 | 검색 캐시 | Redis(원격), 로컬 Caffeine 미채택 |
 | AI 제공자 | 미정, `AiGateway` 인터페이스만 우선 확정 |
-| 실시간 알림 | MVP는 폴링, 여력 시 WebSocket+STOMP(도전) |
+| 실시간 알림 | MVP는 폴링(확정), 여력 시 SSE 또는 WebSocket+STOMP(방식 미확정 — 아래 #7) |
  
 ## 9. 남은 확인 항목
  
@@ -163,7 +163,7 @@ CONFIRMED →            ↘ NO_SHOW(체크인 없이 그레이스타임 경과)
 | 2 | 공공데이터 전국 통합 조회 가능 여부·API 인증키 발급 | 외부 확인 |
 | 3 | PortOne 테스트 환경 BillingKey 발급 가능 여부 | 외부 확인 |
 | 4 | 응급 신호 키워드 목록 및 선정 근거 | 팀 착수 가능 |
-| 5 | 진료비 절대 상한값 외 임계값(재시도 횟수 등) 최종 확정 | 팀 결정 |
+| 5 | 진료비 절대 상한값 최종 확정 | 팀 결정 (결제 재시도 횟수는 최대 3회·지수 백오프로 이미 확정, SA §9-4) |
 | 6 | 탈퇴 시 활성 예약·미수금 보유 회원 처리 | SA 부록 A |
 | 7 | 실시간 push 방식(SSE vs WebSocket+STOMP) | SA 부록 A |
  
