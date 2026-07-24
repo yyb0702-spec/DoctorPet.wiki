@@ -74,7 +74,7 @@
 - [feat][P1] 오프라인 정산 API
 - [chore][P1] `PaymentGateway` 구현(PortOne 연동)
 - [feat][P1] 알림 목록조회/읽음처리 API
-- [feat][P2] 실시간 알림(WebSocket+STOMP, 도전 — MVP 완성 후)
+- [feat][P2] 실시간 알림(SSE 또는 WebSocket+STOMP, 방식 [결정 필요] — SA 부록 A, 도전 — MVP 완성 후)
 ### 공통 (전원)
  
 - [docs][P1] Wiki 문서화(계속 진행 중 — 도메인 착수 시 각자 도메인 문서에 세부 정책·검증 기준 추가)
@@ -84,7 +84,7 @@
  
 [[DoctorPet]] 문서의 "이후 확장" 범위에 해당하는 이슈입니다. MVP 완성 후 여력이 있을 때 착수합니다.
  
-- [feat][P2] 부분환불·정정재청구 API — **주의**: 현재 SA v1.7은 환불(REFUNDED 상태)을 MVP에서 완전히 제외했습니다([[ERD Spec Decisions]] #5). 이 이슈는 MVP 이후 확장으로만 착수하고, 착수 전 `payments` 테이블에 이력 방식(1:N 전환 또는 별도 이력 테이블) 설계를 다시 논의해야 합니다.
+- [feat][P2] 부분환불·정정재청구 API — **주의**: 현재 SA v1.8은 환불(REFUNDED 상태)을 MVP에서 완전히 제외했습니다([[ERD Spec Decisions]] #5). 이 이슈는 MVP 이후 확장으로만 착수하고, 착수 전 `payments` 테이블에 이력 방식(1:N 전환 또는 별도 이력 테이블) 설계를 다시 논의해야 합니다.
 - [feat][P2] 비제휴 병원 예약 지원
 - [feat][P2] 노쇼 수수료 부과
 - [chore][P2] 공공데이터 배치 고도화(증분 갱신 등)
