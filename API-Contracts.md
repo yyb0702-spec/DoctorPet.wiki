@@ -6,7 +6,7 @@ Issue 생성 전 검토용 API 목록입니다. 요청/응답 상세, 에러코�
  
 - Base Path는 `/api`, 병원 운영 API는 `/api/hospital/**`.
 - 인증 필요 API는 `Authorization: Bearer {accessToken}` 헤더가 필수입니다.
-- 인증은 Spring Security Filter Chain의 `JwtAuthenticationFilter`에서 처리하고, 검증 성공 시 인증 주체를 `SecurityContext`가 아니라 `@AuthenticationPrincipal`로 주입합니다.
+- 인증은 Spring Security Filter Chain의 `JwtAuthenticationFilter`에서 처리합니다. 검증 성공 시 인증 주체를 `SecurityContext`에 저장하고, Controller에서는 이를 `@AuthenticationPrincipal`로 주입받아 사용합니다(`SecurityContext` 대신이 아니라, `SecurityContext` → `@AuthenticationPrincipal` 순서).
 - 사용자 식별은 항상 토큰에서 옵니다 — 요청 body/query/path의 `memberId`·`hospitalId`는 신뢰하지 않습니다.
 - 경로 변수는 의미 명시형(`{reservationId}`, `{paymentId}`, `{petId}`, `{hospitalId}`, `{notificationId}`)입니다. `/api/reservations/{reservationId}`와 `/api/hospital/reservations/{reservationId}`의 `{reservationId}`는 같은 예약 PK이며, 사용자용/병원용으로 id가 따로 있지 않습니다. 인가 규칙만 다릅니다(사용자: 본인 `member_id` 검증 / 병원: 자병원 `hospital_id` 검증).
 - 응답은 모두 `ApiResponse<T>{ code, message, data }`로 감쌉니다. 성공은 `code="SUCCESS"`, 실패는 예외 → `GlobalExceptionHandler`가 일괄 처리합니다.
