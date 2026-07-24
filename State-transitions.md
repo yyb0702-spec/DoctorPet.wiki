@@ -43,7 +43,7 @@ stateDiagram-v2
 stateDiagram-v2
     [*] --> PENDING : 청구 준비(멱등키·선기록)
     PENDING --> PAID : 빌링키 승인 성공
-    PENDING --> OFFLINE_REQUIRED : 재시도 무의미 실패 / 재시도 소진
+    PENDING --> OFFLINE_REQUIRED : 재시도 무의미 실패 / 최대 3회 재시도 소진
     PENDING --> PENDING : 결과 미확정(타임아웃) — 정산 스케줄러가 단건 조회로 재확정
     OFFLINE_REQUIRED --> OFFLINE_PAID : 병원 오프라인 수납 기록
     PAID --> [*]
@@ -85,4 +85,3 @@ stateDiagram-v2
 - Entity·설계 결정: [[ERD]], [[ERD Spec Decisions]]
 - 정책 배경: [[Policies]]
 - API 상태 전이 표기 규칙: [[API Spec Decisions]]
- 
