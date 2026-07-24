@@ -1,6 +1,6 @@
 # ERD 설계 결정
  
-[[ERD]]를 실제 구현으로 옮길 때 헷갈릴 수 있는, Entity를 이렇게 나누고 설계한 이유를 기록합니다. 일부 항목은 아직 팀 확정 전이며, 그 경우 "결정 필요"로 표시했습니다.
+[[ERD]]를 실제 구현으로 옮길 때 헷갈릴 수 있는, Entity를 이렇게 나누고 설계한 이유를 기록합니다. 일부 항목은 아직 팀 확정 전이며, 그 경우 "결정 필요"로 표시했습니다. #6·#7·#8은 SA v1.8에서 확정되었습니다.
  
 ## 1. 회원 탈퇴는 Hard Delete가 아니라 Soft Delete + 이메일 익명화
  
@@ -29,25 +29,45 @@ reservations.pet_species_snapshot  -- 예약 생성 시점 스냅샷
  
 `payments.reservation_id`는 UNIQUE입니다. 환불(REFUNDED) 상태 자체를 SA 문서에서 의도적으로 두지 않기로 확정했기 때문에(MVP 제외), 결제 1건당 이력이 여러 행으로 분기될 이유가 없습니다. 재시도는 `retry_count`/`failure_reason` 컬럼 갱신으로 처리하고, 새 행을 만들지 않습니다.
  
-## 6. 슬롯–예약 관계: 0..1 표기 vs 실제 재사용 정책 (결정 필요)
+## 6. 슬롯–예약 관계: 1:N으로 확정 (SA v1.8)
  
-SA 문서의 ERD 다이어그램은 `RESERVATION_SLOT ||--o| RESERVATION : occupied_by`로 슬롯 1개당 예약을 0..1로 표기합니다. 그런데 예약 취소·거절·타임아웃 시 슬롯이 `OPEN`으로 반환되어 다른 예약에 재사용되는 정책이 있어, 시간 축으로 보면 슬롯 1개가 여러 예약과 순차적으로 연결됩니다.
+SA v1.7까지는 `RESERVATION_SLOT ||--o| RESERVATION : occupied_by`로 슬롯 1개당 예약을 0..1로 표기했습니다. 예약 취소·거절·타임아웃 시 슬롯이 `OPEN`으로 반환되어 다른 예약에 재사용되는 정책과 맞지 않는다는 문제가 있었는데, SA v1.8에서 `RESERVATION_SLOT ||--o{ RESERVATION : used_by`(1:N)로 수정하며 확정되었습니다.
  
-- 현재 문서 표기: 0..1 (슬롯 1개 = 활성 예약 최대 1건)
-- 실제 정책과 맞는 표기: 1:N (슬롯 1개가 시간이 지나며 여러 예약과 연결, "동시에 활성 예약은 1건"은 DB 제약이 아니라 애플리케이션 레벨 불변식으로 낙관적 락(`version`)으로 보장)
-**권장**: ERD 다이어그램을 1:N으로 바꾸고, "동시 시점에 활성 예약 1건"은 별도 불변식으로 문서화. 아직 팀 확정 전이므로 [[ERD]]의 다이어그램은 현재 SA 문서 표기(0..1)를 그대로 두었습니다. 확정되면 [[ERD]]와 SA 문서 §4를 함께 수정해야 합니다.
+- 슬롯 1개는 시간이 지나며 여러 예약과 순차적으로 연결됩니다(1:N).
+- "같은 시점에 활성 예약은 1건만 허용"은 DB 카디널리티가 아니라 애플리케이션 레벨 불변식이며, 예약 요청 트랜잭션에서 `reservation_slots.version` 낙관적 락으로 `OPEN → RESERVED` 점유를 원자적으로 처리해 보장합니다(SA §9-3, [[Concurrency Strategy]]).
+```
+RESERVATION_SLOT ||--o{ RESERVATION : used_by
+```
  
-## 7. `hospitals.mgmt_no` 단독 UNIQUE vs 복합 키 (결정 필요)
+## 7. `hospitals.mgmt_no` 복합 UNIQUE로 확정 (SA v1.8)
  
-현재 `hospitals.mgmt_no`가 단독 UNIQUE로 되어 있습니다. 공공데이터의 관리번호(`mgmt_no`)는 지자체별로 채번되므로 지자체가 다르면 같은 번호가 중복될 수 있습니다.
+`mgmt_no` 단독 UNIQUE는 공공데이터 관리번호가 지자체별로 채번돼 지자체가 다르면 같은 번호가 중복될 수 있다는 문제가 있었습니다. SA v1.8에서 제약을 `UNIQUE(local_gov_code, mgmt_no)` 복합 키로 확정했고, 공공데이터 배치 조인 키도 `local_gov_code + mgmt_no`로 함께 바뀌었습니다(SA §9-6).
  
-**권장**: `UNIQUE(local_gov_code, mgmt_no)` 복합 유니크로 변경. 아직 SA 문서에는 반영되지 않은 상태입니다.
+```sql
+mgmt_no VARCHAR,           -- 더 이상 단독 UNIQUE 아님
+local_gov_code VARCHAR,
+CONSTRAINT UNIQUE (local_gov_code, mgmt_no)
+```
  
-## 8. AI 상담 5필드 중 2개만 컬럼으로 저장 (결정 필요)
+## 8. AI 상담 5필드 저장 범위: 전체 저장으로 확정 (SA v1.8)
  
-`ai_consultations`는 AI 응답 5개 필드(증상 요약, 필요 진료역량, 긴급도, 추천 사유, 안내 문구 등) 중 `required_capabilities`(JSON), `urgency_level`만 컬럼으로 저장하고 나머지는 저장하지 않습니다.
+기존에는 AI 구조화 출력 5필드 중 `required_capabilities`(JSON), `urgency_level` 2개만 컬럼으로 저장하고 나머지(`possibleFocusAreas`, `preVisitCheckpoints`, `recommendVetVisit`)는 저장하지 않았습니다. SA v1.8에서 `ai_consultations.structured_result`(JSON) 컬럼을 추가해 5필드 원본 전체를 저장하는 것으로 확정했습니다.
  
-**권장**: 나머지 3개 필드도 JSON 컬럼(예: `response_payload`)으로 함께 저장해 두면 이후 AI 응답 품질 분석·재현이 쉬워집니다. 아직 확정 전입니다.
+```
+ai_consultations.structured_result   -- 5필드 원본 전체(JSON)
+ai_consultations.required_capabilities  -- 검색·조회 편의를 위한 중복 저장
+ai_consultations.urgency_level          -- 검색·조회 편의를 위한 중복 저장
+```
+ 
+`required_capabilities`·`urgency_level`은 삭제되지 않고 `structured_result`와 함께 유지됩니다 — 검색 조건 조인·집계 쿼리에서 JSON을 매번 파싱하지 않도록 하기 위한 중복 저장이며, 같은 트랜잭션에서 일관되게 기록해야 합니다.
+ 
+## 8-1. 새로 등록된 미확정 항목: 검색 Tool 실패 응답 생성 주체 (결정 필요)
+ 
+SA v1.8은 위 세 항목을 확정하면서 동시에 새로운 문서 충돌 하나를 `[결정 필요]`로 등재했습니다. 이는 ERD/Entity 결정은 아니지만 관련 API 설계에 영향을 주므로 여기에도 남깁니다.
+ 
+- PRD §5-4·정책 §3.9: 검색/예약 API 실패 시 실패 컨텍스트를 **LLM에 전달**해 자연어 안내를 생성.
+- SA §8-4·§9-5: 서버가 `fallback=true` + **고정 문구**로 직접 검색을 유도(LLM 재호출 없음).
+두 정본의 응답 생성 주체가 다릅니다. 팀 합의 후 PRD·정책·SA를 함께 수정해야 하며, 결정 전에는 이 실패 응답 로직을 구현하지 않습니다. 상세는 [[Policies]] §3, §9 참고.
  
 ## 9. `hospital_details` / `hospital_capabilities`는 제휴 병원만 보강
  
@@ -60,6 +80,6 @@ PG사 웹훅은 같은 이벤트가 재전송될 수 있어 `UNIQUE(payment_id, 
 ## 관련 문서
  
 - 관계 다이어그램: [[ERD]]
-- 상태 enum·정책 전반: [[정책 결정 사항]]
+- 상태 enum·정책 전반: [[Policies]]
 - 결제·예약 API: [[API Contracts]]
 - 결제 도메인 상세: [[D 도메인 - 결제·알림]]
