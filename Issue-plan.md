@@ -1,6 +1,6 @@
 # Issue 계획
  
-이 문서는 GitHub Issue를 만들기 전 검토용 목록입니다. 담당자별 백로그(칸반보드 초안)를 정리한 것이며, 실제 Issue를 만들 때는 이 문서만 보고 바로 구현하지 않고 [[API Contracts]], [[정책 결정 사항]], 담당 도메인 문서를 함께 확인한 뒤 Issue 본문에 성공 조건과 예외 조건을 적습니다.
+이 문서는 GitHub Issue를 만들기 전 검토용 목록입니다. 담당자별 백로그(칸반보드 초안)를 정리한 것이며, 실제 Issue를 만들 때는 이 문서만 보고 바로 구현하지 않고 [[API Contracts]], [[Policies]], 담당 도메인 문서를 함께 확인한 뒤 Issue 본문에 성공 조건과 예외 조건을 적습니다.
  
 ## Issue 생성 원칙
  
@@ -47,11 +47,12 @@
 - [feat][P0] 병원 마스터/상세/진료역량 엔티티 + 시드 데이터
 - [feat][P0] QueryDSL 병원 검색 API(다중 조건 + 페이징/정렬, [[API Spec Decisions]] 참고)
 - [feat][P0] Redis 검색 결과 캐싱(v1 미적용 → v2 적용 비교, [[Caching Strategy]] 참고)
-- [feat][P1] 공공데이터 배치 수집 + `mgmt_no` 조인 매핑([[ERD Spec Decisions]] #7 복합 키 결정과 함께 확정 필요)
+- [feat][P1] 공공데이터 배치 수집 + `local_gov_code + mgmt_no` 복합 키 조인 매핑([[ERD Spec Decisions]] #7 확정 반영)
 - [chore][P1] `PublicDataGateway` 구현
 - [chore][P1] 병원 스태프 계정 시드(A와 협업)
 - [chore][P1] `AiGateway` 인터페이스 정의
-- [feat][P0] AI 상담 API — 구조화 출력 스키마([[ERD Spec Decisions]] #8 5필드 저장 범위와 함께 확정 필요)
+- [feat][P0] AI 상담 API — 구조화 출력 스키마 + `structured_result` 5필드 전체 저장([[ERD Spec Decisions]] #8 확정 반영)
+- [feat][P1] 검색 Tool 실패 응답 로직 — **주의**: 응답 생성 주체(LLM vs 서버 고정)가 정본 간 충돌 중([[Policies]] §9-1, [[ERD Spec Decisions]] #8-1). 팀 결정 전까지 착수하지 않음
 - [feat][P0] AI Tool Calling — 검색 API 연동
 - [feat][P0] AI 환각 방어(disclaimer 주입, 응급 키워드 라우팅, Circuit Breaker)
 ### C — 박송이 (예약·배포)
@@ -91,7 +92,7 @@
 ## 관련 문서
  
 - API 목록과 권한: [[API Contracts]]
-- 상태 enum과 정책: [[정책 결정 사항]]
+- 상태 enum과 정책: [[Policies]]
 - 작업 브랜치와 PR 규칙: [[Github Rules]]
 - MVP/도전/이후확장 범위: [[DoctorPet]]
 - Entity 설계와 아직 확정 안 된 항목: [[ERD]], [[ERD Spec Decisions]]
