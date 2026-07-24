@@ -56,6 +56,7 @@ Wiki는 같은 내용을 여러 곳에 반복해서 적기보다, 각 문서가 
 - [[Policies]]
 - [[System Architecture]]
 - [[ERD]] / [[ERD Spec Decisions]]
+- [[State Transitions]]
 - [[Concurrency Strategy]]
 - [[Caching Strategy]]
 ### 도메인별 인수인계
