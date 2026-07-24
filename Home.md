@@ -1,4 +1,4 @@
-# DoctorPet Wiki
+# DoctorPet
  
 DoctorPet은 4기 팀이 개발하는 반려동물 AI 증상 상담·병원 예약·후불 결제 서비스입니다.
  
