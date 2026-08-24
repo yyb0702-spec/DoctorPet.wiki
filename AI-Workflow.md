@@ -29,7 +29,7 @@ AGENTS.md 확인
 → 구현 (implementation-guardrails 경계 준수)
 → 검증 (verification-guide, Level별 PASS/FAIL/PARTIAL/BLOCKED로 기록)
 → completion-checklist 확인
-→ 커밋 · PR ([[컨벤션]])
+→ 커밋 · PR ([[Github Rules]])
 → 리뷰 (review-gate 기준)
 ```
  
@@ -92,7 +92,8 @@ Soft Delete 조회 누락, 인가 누락 순서로 우선 확인하고
  
 상세 기준은 `docs/ai/review-gate.md`가 정본이며, 리뷰 시 최소 아래를 확인합니다.
  
-- 상태 머신(SA §5)에 없는 전이를 만들지 않았는가 (예: 폐기된 `PAYMENT_COMPLETED` 상태 재도입)
+- 상태 머신(SA §5)에 없는 전이를 만들지 않았는가 (예: 폐기된 `PAYMENT_COMPLETED` 상태 재도입, 재청구 시 역방향 전이·새 상태값 추가)
+- 활성 결제(`superseded_at IS NULL`)·활성 기본 결제수단 UNIQUE 불변식을 우회하지 않았는가
 - 슬롯 이중 점유·결제 이중 청구를 막는 테스트가 있는가
 - Soft Delete 조회(`deleted_at IS NULL`) 필터가 빠지지 않았는가
 - 요청 body·query·path의 `memberId`·`hospitalId`를 그대로 신뢰하지 않는가 (`@AuthenticationPrincipal`로만 식별)

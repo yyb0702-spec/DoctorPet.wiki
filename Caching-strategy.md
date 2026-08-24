@@ -40,4 +40,4 @@ SA 문서(§9-2)는 캐시 저장소(Redis)와 미채택 대안(Caffeine)까지�
 - 검색 동적 조건 조합(QueryDSL): SA §9-1, [[API Contracts]]
 - 병원/검색/AI 도메인 구현 인수인계: [[B 도메인 - 병원·검색·공공데이터·AI]]
 - 슬롯 동시성(Redis 분산 락을 안 쓰는 이유): [[Concurrency Strategy]]
-- 성과지표·부하테스트: [[시스템 아키텍처]]
+- 성과지표·부하테스트: [[System Architecture]]
