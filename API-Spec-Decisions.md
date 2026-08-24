@@ -41,7 +41,7 @@ API를 만들기 전에 팀이 헷갈리지 않도록 미리 정한 규칙입니
 - REST API 인증은 Spring Security Filter Chain의 `JwtAuthenticationFilter`에서 처리합니다.
 - `JwtAuthenticationFilter`는 `Authorization: Bearer {accessToken}` 헤더를 읽어 서명·만료를 검증하고, 성공 시 `MemberPrincipal`을 인증 주체로 설정합니다.
 - 병원 스태프가 호출하는 `/api/hospital/**` API는 토큰 인증 외에, 로그인 계정의 소속 병원과 대상 리소스의 병원이 일치하는지 서버에서 반드시 재검증합니다.
-- 실시간 알림(WebSocket+STOMP 또는 SSE)의 인증 방식은 push 방식 자체가 아직 `[결정 필요]`(SA 부록 A)이므로 함께 미정입니다. WebSocket으로 정해지면 STOMP `CONNECT` 시점에 `ChannelInterceptor`에서 JWT를 검증하고, SSE로 정해지면 `EventSource`가 커스텀 헤더를 못 실으므로 단기 발급 티켓 등 별도 인증을 설계합니다.
+- 실시간 알림 push는 **단방향 SSE로 확정·구현**됐습니다(#40). `EventSource`가 커스텀 헤더를 못 실으므로 단기 발급 티켓으로 인증하고 회원당 연결 상한을 둡니다. 병원↔회원 예약당 채팅은 **native WebSocket + STOMP로 확정·구현**됐고(PR #151), `/ws/chat` HTTP Upgrade는 permitAll이되 STOMP `CONNECT`의 `Authorization` 헤더 JWT를 `ChatChannelInterceptor`에서 검증하며 비밀번호 재설정 무효화도 여기에 적용됩니다(SA §9-12).
 ## 4. 페이지네이션
  
 목록 조회 API는 offset 기반 페이지네이션을 사용합니다.
@@ -77,15 +77,16 @@ Reservation REQUESTED
 미정 항목은 임의로 구현하지 않습니다. `docs/architecture/DoctorPet-SA.md` 부록 A와 같은 형식으로 남기고 질문 Issue로 분리합니다.
  
 ```
-결정 필요(문서 충돌): 검색 Tool 실패 응답 생성 주체 — LLM 재생성(PRD·정책) vs 서버 fallback 고정 문구(SA)
-결정 필요: LLM 모델/제공자, 프롬프트 외부화 저장 방식
-결정 필요: 실시간 push 방식(SSE vs WebSocket+STOMP)
-결정 필요: 탈퇴 시 활성 예약·미수금 보유 회원 처리(탈퇴 보류 vs 종결 후 익명화)
-확정: 진료역량 화이트리스트는 소수 고정 카테고리 방식(구체 값은 시드 작성 시)
+해소: 검색 Tool 실패 응답 주체 — 서버 고정 fallback으로 확정(SA §8-4)
+해소: 실시간 push 방식 — 알림 SSE 확정(#40), 채팅 WebSocket+STOMP 확정(PR #151)
+해소: 탈퇴 시 활성 예약·미수금 보유 회원 처리 — 탈퇴 보류로 확정(부록 A #4)
+확정: 진료역량 화이트리스트 19개 값
 확정: 병원 매핑 키는 UNIQUE(local_gov_code, mgmt_no) 복합 키
 확정: 슬롯–예약 관계는 1:N(활성 예약 1건은 낙관적 락으로 보장)
+확정: 결제는 예약당 1:N, 활성 결제 UNIQUE(superseded_at IS NULL)
 확정: AI 구조화 출력 5필드는 structured_result(JSON)에 전체 저장
-MVP 제외: 환불(REFUNDED), 비제휴 병원 예약, 노쇼 수수료
+도입: 전액 환불(REFUNDED, #37), 정정 재청구·셀프 복구, 청구 항목화·영수증
+남은 결정: 미인증 계정 정리, SNS 로그인 범위, 인증/재설정 토큰 소비 순서, 탈퇴 Redis 순서
 ```
  
 ## 관련 문서
