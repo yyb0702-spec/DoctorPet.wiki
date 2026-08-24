@@ -1,6 +1,8 @@
 # Issue 계획
  
 이 문서는 GitHub Issue를 만들기 전 검토용 목록입니다. 담당자별 백로그(칸반보드 초안)를 정리한 것이며, 실제 Issue를 만들 때는 이 문서만 보고 바로 구현하지 않고 [[API Contracts]], [[Policies]], 담당 도메인 문서를 함께 확인한 뒤 Issue 본문에 성공 조건과 예외 조건을 적습니다.
+
+> **현황(2026-08 기준)**: 아래 "1차 MVP Issue 후보"는 대부분 구현 완료됐고, MVP 이후에는 전액 환불(#37)·정정 재청구·셀프 복구·청구 항목화·영수증·결제수단 기본값·병원 찜·리뷰·진료시간·예약 대기열·병원 확정 예약 취소·SSE 실시간 알림·예약 채팅·무중단 배포·모니터링이 추가로 들어갔습니다. 이 페이지는 착수기 백로그의 스냅샷이며, 최신 작업 근거는 저장소 `docs/enhancement/` 델타 문서와 실제 GitHub Issue/PR입니다.
  
 ## Issue 생성 원칙
  
@@ -52,7 +54,7 @@
 - [chore][P1] 병원 스태프 계정 시드(A와 협업)
 - [chore][P1] `AiGateway` 인터페이스 정의
 - [feat][P0] AI 상담 API — 구조화 출력 스키마 + `structured_result` 5필드 전체 저장([[ERD Spec Decisions]] #8 확정 반영)
-- [feat][P1] 검색 Tool 실패 응답 로직 — **주의**: 응답 생성 주체(LLM vs 서버 고정)가 정본 간 충돌 중([[Policies]] §9-1, [[ERD Spec Decisions]] #8-1). 팀 결정 전까지 착수하지 않음
+- ~~[feat][P1] 검색 Tool 실패 응답 로직~~ — **해소·구현**: 서버 고정 fallback(`fallback=true`)으로 확정(SA §8-4, [[ERD Spec Decisions]] #8-1)
 - [feat][P0] AI Tool Calling — 검색 API 연동
 - [feat][P0] AI 환각 방어(disclaimer 주입, 응급 키워드 라우팅, Circuit Breaker)
 ### C — 박송이 (예약·배포)
@@ -74,7 +76,7 @@
 - [feat][P1] 오프라인 정산 API
 - [chore][P1] `PaymentGateway` 구현(PortOne 연동)
 - [feat][P1] 알림 목록조회/읽음처리 API
-- [feat][P2] 실시간 알림(SSE 또는 WebSocket+STOMP, 방식 [결정 필요] — SA 부록 A, 도전 — MVP 완성 후)
+- ~~[feat][P2] 실시간 알림~~ — **구현 완료**: 단방향 SSE 확정(#40), 수신자 회원/병원 확장(3.10). 예약당 채팅은 WebSocket+STOMP(PR #151)
 ### 공통 (전원)
  
 - [docs][P1] Wiki 문서화(계속 진행 중 — 도메인 착수 시 각자 도메인 문서에 세부 정책·검증 기준 추가)
@@ -84,7 +86,7 @@
  
 [[DoctorPet]] 문서의 "이후 확장" 범위에 해당하는 이슈입니다. MVP 완성 후 여력이 있을 때 착수합니다.
  
-- [feat][P2] 부분환불·정정재청구 API — **주의**: 현재 SA v1.8은 환불(REFUNDED 상태)을 MVP에서 완전히 제외했습니다([[ERD Spec Decisions]] #5). 이 이슈는 MVP 이후 확장으로만 착수하고, 착수 전 `payments` 테이블에 이력 방식(1:N 전환 또는 별도 이력 테이블) 설계를 다시 논의해야 합니다.
+- ~~[feat][P2] 전액 환불·정정 재청구 API~~ — **구현 완료**(#37, PR #172). `payments`를 예약당 1:N + 활성 결제 UNIQUE로 전환하고 `payment_refunds` 이력 테이블을 추가했습니다([[ERD Spec Decisions]] #5). **부분 환불**만 확장으로 남습니다.
 - [feat][P2] 비제휴 병원 예약 지원
 - [feat][P2] 노쇼 수수료 부과
 - [chore][P2] 공공데이터 배치 고도화(증분 갱신 등)

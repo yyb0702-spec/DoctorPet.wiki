@@ -78,9 +78,33 @@ AI가 증상에서 도출하는 필요 진료역량 키워드입니다. 병명�
  
 자동 결제가 최종 실패했을 때 병원이 현장에서 직접 수납한 사실을 시스템에 기록하는 처리입니다(`OFFLINE_REQUIRED → OFFLINE_PAID`). 처리 후에는 자동 재시도가 중단됩니다.
  
-### PENDING / PAID / OFFLINE_REQUIRED / OFFLINE_PAID
+### 청구 항목 / 영수증
+
+청구 항목(`payment_items`)은 병원이 진료 완료 후 청구 선기록 전까지 작성하는 진료·검사·처치·할인 내역입니다. 서버가 항목 합계로 총액을 산출하고, 청구 후에는 수정할 수 없습니다. 영수증은 결제 완료·환불 건에 구조화 JSON으로 제공됩니다.
+
+### 전액 환불 / 정정 재청구 / 셀프 복구
+
+전액 환불은 오청구된 자동결제(PAID)를 결제 금액 그대로 취소해 REFUNDED로 종결하는 것입니다(#37). 정정 재청구는 환불 후 새 결제 행을 만들어 `correction_of`로 연결하고, 셀프 복구는 실패한 자동결제(OFFLINE_REQUIRED)를 보호자가 다른 결제수단으로 재청구해 `recovery_of`로 연결합니다. 예약당 활성 결제(`superseded_at IS NULL`)는 항상 1건입니다.
+
+### 기본 결제수단 / 예약 결제수단 재지정
+
+기본 결제수단은 회원별 최대 1건의 활성 기본 카드입니다. 예약 결제수단 재지정은 결제 선기록 전·진료 시작 전에 예약에 고정된 결제수단을 바꾸는 것으로, 카드 교체 후 옛 카드로 청구가 실패하는 문제를 막습니다.
+
+### HOSPITAL_CANCELED / NO_SHOW_PENDING
+
+HOSPITAL_CANCELED는 병원이 확정 예약을 사유와 함께 취소하거나 휴·폐업으로 자동 취소되는 상태입니다. NO_SHOW_PENDING은 예약시각 +10분 초과 시 자동 진입하는 노쇼 대기 상태로, 추가 5분 유예 안에 도착 확인하면 CHECKED_IN으로 돌아갑니다.
+
+### 예약 대기열 (Waitlist)
+
+마감된 슬롯에 보호자가 등록해 두고, 슬롯이 반환되면 FIFO 순서로 승급 제안(최대 10분 유효)을 받는 기능입니다. 제안이 나간 슬롯은 응답 대기 중에도 다른 사용자가 가로챌 수 없습니다.
+
+### SSE / WebSocket·STOMP
+
+SSE는 서버→클라이언트 단방향 실시간 push로, 예약·결제·노쇼 알림 전달에 씁니다(티켓 인증). WebSocket+STOMP는 병원↔회원 예약당 채팅의 양방향 통신에 쓰며 `/ws/chat` CONNECT 시 JWT로 인증합니다.
+
+### PENDING / PAID / OFFLINE_REQUIRED / OFFLINE_PAID / REFUNDED
  
-결제 상태입니다. 청구 시작(PENDING) → 자동 승인 성공(PAID) 또는 자동 결제 불가(OFFLINE_REQUIRED) → 현장 수납 완료(OFFLINE_PAID) 순으로 흐릅니다. MVP에는 REFUNDED(환불) 상태가 없습니다.
+결제 상태입니다. 청구 시작(PENDING) → 자동 승인 성공(PAID) 또는 자동 결제 불가(OFFLINE_REQUIRED) → 현장 수납 완료(OFFLINE_PAID) 순으로 흐릅니다. REFUNDED는 오청구 전액 환불(#37)로 도입된 종착 상태이며 빌링키 자동결제(PAID)만 대상입니다.
  
 ## AI
  
@@ -112,7 +136,7 @@ AI 응답에 항상 붙는 고정 안내 문구입니다. LLM이 누락할 수 �
  
 ## 관련 문서
  
-- 상태 전이 전체와 정책: [[정책 결정 사항]]
+- 상태 전이 전체와 정책: [[Policies]], [[State Transitions]]
 - Entity 구조: [[ERD]], [[ERD Spec Decisions]]
 - 동시성·캐싱 상세: [[Concurrency Strategy]], [[Caching Strategy]]
 - 기술 스택: [[TechStack]]
