@@ -36,7 +36,7 @@
  
 ## 1차 MVP Issue 후보
  
-### A — 윤영범 (인증·회원·프로필·공통설정)
+### A — 윤영범 (인증·회원·프로필·공통설정·배포)
  
 - [chore][P0] 프로젝트 초기 설정(Gradle, 패키지 구조, docker-compose, Git 브랜치 세팅)
 - [chore][P0] 공통 응답/예외 골격(`ApiResponse`, `GlobalExceptionHandler`, `CommonErrorCode`)
@@ -44,6 +44,7 @@
 - [feat][P0] Refresh Token 회전 + 재사용 감지
 - [feat][P1] 반려동물 프로필 CRUD API(Soft Delete 포함)
 - [feat][P2] 로그인 실패 잠금/비밀번호 재설정(도메인 세부 고도화 정책)
+- [chore][P1] AWS 배포(EC2/RDS/ElastiCache)·GitHub Actions CI/CD·무중단 blue/green·모니터링
 ### B — 라예실 (병원·검색·공공데이터·AI)
  
 - [feat][P0] 병원 마스터/상세/진료역량 엔티티 + 시드 데이터
@@ -57,7 +58,7 @@
 - ~~[feat][P1] 검색 Tool 실패 응답 로직~~ — **해소·구현**: 서버 고정 fallback(`fallback=true`)으로 확정(SA §8-4, [[ERD Spec Decisions]] #8-1)
 - [feat][P0] AI Tool Calling — 검색 API 연동
 - [feat][P0] AI 환각 방어(disclaimer 주입, 응급 키워드 라우팅, Circuit Breaker)
-### C — 박송이 (예약·배포)
+### C — 박송이 (예약·스케줄러)
  
 - [feat][P0] 예약 슬롯 엔티티 + 동시성 제어(낙관적 락, [[Concurrency Strategy]] 참고)
 - [test][P0] 동시성 테스트(`ExecutorService` + `CountDownLatch`)
@@ -66,9 +67,9 @@
 - [feat][P0] 노쇼 수동 확정/정정 API
 - [feat][P0] 노쇼 자동판정 스케줄러
 - [feat][P0] 승인 타임아웃 스케줄러(하이브리드 데드라인)
-- [chore][P1] AWS 배포(EC2/RDS/ElastiCache), GitHub Actions CI/CD
+- [feat][P1] 결제 정산 스케줄러 연동(`PENDING` 확정, D와 공유)
 - [chore][P2] k6 부하테스트(MVP 완성 후, 전원 공동)
-### D — 김준형 (결제·알림)
+### D — 김준형 (결제·알림·채팅)
  
 - [feat][P0] 빌링키 등록/조회 API
 - [feat][P0] 진료비 청구 + 결제 실패 원인별 분기(§9-4 재시도 유효/무의미 분기)
@@ -76,7 +77,9 @@
 - [feat][P1] 오프라인 정산 API
 - [chore][P1] `PaymentGateway` 구현(PortOne 연동)
 - [feat][P1] 알림 목록조회/읽음처리 API
-- ~~[feat][P2] 실시간 알림~~ — **구현 완료**: 단방향 SSE 확정(#40), 수신자 회원/병원 확장(3.10). 예약당 채팅은 WebSocket+STOMP(PR #151)
+- ~~[feat][P2] 실시간 알림~~ — **구현 완료**: 단방향 SSE 확정(#40), 수신자 회원/병원 확장(3.10)
+- ~~[feat][P2] 예약당 채팅~~ — **구현 완료**: 병원↔회원 예약당 WebSocket+STOMP(PR #151)
+- 보호자·병원 프론트엔드(백엔드 위키 범위 밖, 담당 표기)
 ### 공통 (전원)
  
 - [docs][P1] Wiki 문서화(계속 진행 중 — 도메인 착수 시 각자 도메인 문서에 세부 정책·검증 기준 추가)

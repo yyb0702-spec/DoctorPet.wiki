@@ -50,6 +50,6 @@
 ## 관련 문서
 
 - API: [[API Contracts]] 예약 채팅 / 상태 전이: [[State Transitions]]
-- Entity: [[ERD]], [[ERD Spec Decisions]] #15 / 예약 도메인: [[C 도메인 - 예약·배포]]
+- Entity: [[ERD]], [[ERD Spec Decisions]] #15 / 담당 도메인: [[D 도메인 - 결제·알림·채팅]] / 예약 도메인: [[C 도메인 - 예약·스케줄러]]
 - 정책: [[Policies]] §7 / 최신 근거: `docs/enhancement/채팅.md`
 - SA: §8-9, §9-12

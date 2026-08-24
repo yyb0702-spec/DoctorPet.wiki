@@ -48,6 +48,6 @@ Redis 분산 락을 채택하지 않은 이유는 다중 인스턴스 확장이 
  
 - 슬롯 Entity의 `version` 컬럼과 관계: [[ERD]], [[ERD Spec Decisions]]
 - 예약 API 목록: [[API Contracts]]
-- 예약 도메인 구현 인수인계: [[C 도메인 - 예약·배포]]
+- 예약 도메인 구현 인수인계: [[C 도메인 - 예약·스케줄러]]
 - 상태 enum·정책 전반: [[Policies]]
 - 검색 캐시(Redis 용도 구분): [[Caching Strategy]]

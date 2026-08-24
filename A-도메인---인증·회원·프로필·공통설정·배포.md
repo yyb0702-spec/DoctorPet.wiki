@@ -1,14 +1,14 @@
-# A 도메인 - 인증·회원·프로필·공통설정 (윤영범)
+# A 도메인 - 인증·회원·프로필·공통설정·배포 (윤영범)
 
-인증·회원·반려동물 프로필·공통 설정 인수인계 문서입니다. 정본은 `docs/architecture/DoctorPet-SA.md` §6·§8-1·§8-2, 스키마는 [[ERD]]·[[ERD Spec Decisions]] #1·#2, 최신 근거는 `docs/enhancement/회원.md`입니다.
+인증·회원·반려동물 프로필·공통 설정과 배포(인프라) 인수인계 문서입니다. 정본은 `docs/architecture/DoctorPet-SA.md` §6·§8-1·§8-2, 배포는 `docs/architecture/DoctorPet-무중단배포.md`·`DoctorPet-ALB-수평확장.md`, 스키마는 [[ERD]]·[[ERD Spec Decisions]] #1·#2, 최신 근거는 `docs/enhancement/회원.md`입니다.
 
 ## 개요
 
-회원 가입·로그인·토큰·탈퇴와 반려동물 프로필을 담당합니다. 다른 도메인에는 인증 주체(`@AuthenticationPrincipal`)를 제공합니다.
+회원 가입·로그인·토큰·탈퇴와 반려동물 프로필을 담당하고, 다른 도메인에는 인증 주체(`@AuthenticationPrincipal`)를 제공합니다. 또한 nginx·CI/CD·무중단 배포 등 배포 환경을 담당합니다.
 
 ## 왜 중요한가?
 
-모든 도메인이 이 도메인의 인증 결과를 사용합니다. 요청의 `memberId`·`hospitalId`는 신뢰하지 않고 토큰에서만 신원을 확인합니다. 세션 무효화가 채팅 WebSocket 같은 경로에서 빠지면 계정 탈취 복구가 불완전해질 수 있습니다.
+모든 도메인이 이 도메인의 인증 결과를 사용합니다. 요청의 `memberId`·`hospitalId`는 신뢰하지 않고 토큰에서만 신원을 확인합니다. 세션 무효화가 채팅 WebSocket 같은 경로에서 빠지면 계정 탈취 복구가 불완전해집니다. 배포는 서비스 중단 없이 나가야 하고, 배포 중 구버전/신버전이 섞여도 스키마가 깨지면 안 됩니다.
 
 ## 주요 책임
 
@@ -17,6 +17,7 @@
 - 내 정보 조회·프로필 수정(닉네임), 회원 탈퇴(Soft Delete + 익명화)
 - 반려동물 프로필 CRUD(Soft Delete), 프로필 이미지 업로드(presigned URL)
 - 공통 설정: `ApiResponse`, `GlobalExceptionHandler`, `CommonErrorCode`, JWT 필터·Principal
+- 배포: nginx, GitHub Actions CI/CD, docker-compose, blue/green 무중단 배포·컷오버, ALB 수평확장, Prometheus+Grafana 모니터링, 관리 포트(8081) 분리
 
 ## 주요 API
 
@@ -25,6 +26,7 @@
 - `POST /api/auth/password-reset/request` · `/password-reset/confirm`
 - `GET|PATCH|DELETE /api/members/me`
 - `POST|GET /api/pets`, `GET|PATCH|DELETE /api/pets/{petId}`, `POST /api/pets/{petId}/image/upload-url`
+- 운영: Actuator 헬스체크(`/healthz`), 관리 포트 8081(permitAll)
 
 ## 구현 시 참고
 
@@ -37,6 +39,7 @@
 - **로그인 잠금**: 5회 실패 시 30분(`failed_login_attempts`·`locked_until`), 시간 경과 자동 해제.
 - **탈퇴**: Soft Delete + email 익명화 + phone null. 활성 예약·미수금 있으면 보류(409). 재가입은 활성 기준 이메일 검사로 허용.
 - **반려동물 프로필**: Soft Delete, 예약에 이름·종 스냅샷 보존. 이미지는 발급→S3 직접 PUT→PATCH 확정 2단계, 저장 직전 스킴·호스트·petId 네임스페이스 검증(`INVALID_IMAGE_URL`).
+- **배포**: 무중단 blue/green + nginx 컷오버, 실패 시 롤백. 모니터링 스택은 별도 compose 프로젝트(`docker-compose.monitoring.yml`)로 분리. 일회성 스키마 마이그레이션은 `schema_migrations` 마커 + MySQL `GET_LOCK`으로 다중 인스턴스 최초 기동을 직렬화하고, 마커와 실제 스키마가 다르면 부팅을 실패시킨다(구버전/신버전 혼재 안전장치).
 
 ## 주의할 점
 
@@ -45,6 +48,7 @@
 - 재설정과 재로그인 동시 발생 시 세션 무효화 무력화(행 락으로 방지)
 - 탈퇴 시 phone 미삭제·활성 예약/미수금 보유
 - 임의 외부 URL·타 반려동물 오브젝트 URL을 프로필 이미지로 저장 시도
+- 배포 중 구버전/신버전 혼재 시 스키마 불일치(마이그레이션 러너·트리거로 흡수)
 
 ## 검증 기준
 
@@ -52,6 +56,7 @@
 - 탈퇴 시 email 익명화 + phone null 동시 반영(Level 3 실제 MySQL)
 - 재발급 펜싱 토큰 레이스에서 정상 세션 미삭제
 - 프로필 이미지 URL 네임스페이스 위반 400, Soft Delete 후 예약 스냅샷 유지
+- 무중단 배포 컷오버·롤백에서 요청 유실 없음, 마이그레이션 러너 멱등·다중 인스턴스 직렬화
 
 ## 도메인 세부 정책 결정
 
@@ -61,4 +66,5 @@
 
 - 정책: [[Policies]] §1·§2 / API: [[API Contracts]] / Entity: [[ERD]], [[ERD Spec Decisions]] #1·#2
 - 인증·인가 구조: [[System Architecture]] / 최신 근거: `docs/enhancement/회원.md`
+- 배포: `docs/architecture/DoctorPet-무중단배포.md`, `DoctorPet-ALB-수평확장.md`
 - SA: §6-1~§6-6, §8-1, §8-2, §9-11

@@ -4,7 +4,7 @@
  
 ## 도메인 지도
  
-DoctorPet의 패키지 도메인은 9개이고, 담당(A~D)은 [[Home]]의 팀 구성을 따릅니다.
+DoctorPet의 패키지 도메인과 담당(A~D)은 [[Home]]의 팀 구성을 따릅니다.
  
 ```
 member (A)
@@ -26,16 +26,19 @@ ai (B)
   └─ 증상 → 진료역량 구조화, 검색 Tool 호출, 환각 방어.
  
 reservation (C)
-  └─ 예약 요청·승인/거절·상태 전이·노쇼 판정·이력. 병원 확정 예약 취소·대기열·예약당 채팅 포함.
+  └─ 예약 요청·승인/거절·상태 전이·노쇼 판정·이력. 병원 확정 예약 취소·대기열 포함. 노쇼·타임아웃·정산·대기열 만료 스케줄러도 담당.
  
 payment (D)
   └─ 결제수단(빌링키·기본값·재지정), 후불 청구·항목화·영수증, 실패 분기·셀프 복구, 전액 환불·정정 재청구, 오프라인 정산.
  
 notification (D)
   └─ 알림 저장·조회·읽음·미읽음 수·모두 읽음. 실시간 SSE(수신자 회원/병원).
+ 
+chat (D)
+  └─ 병원↔회원 예약당 채팅(WebSocket+STOMP). 예약별 1스레드, 저장 커밋 후 전달.
 ```
  
-C 담당(박송이)은 `reservation` 도메인과 배포(인프라)를 함께 맡습니다 — 배포는 특정 패키지 도메인이 아니라 [[System Architecture]]의 인프라·배포 절, [[TechStack]]을 기준으로 합니다.
+배포(인프라)는 특정 패키지 도메인이 아니라 A 담당(윤영범)이 [[System Architecture]]의 인프라·배포 절, [[TechStack]]을 기준으로 맡습니다(nginx·CI/CD·무중단 배포·모니터링). C 담당(박송이)은 `reservation`과 스케줄러를, D 담당(김준형)은 `payment`·`notification`·`chat`과 프론트엔드를 맡습니다.
  
 ## 도메인 간 흐름
  
@@ -69,10 +72,10 @@ A~D 도메인 상세 문서는 각 담당 영역이 구현 완료되며 작성�
  
 | 담당 | 도메인 | 도메인 문서 | 함께 볼 기준 문서 |
 | --- | --- | --- | --- |
-| A | member, pet | [[A 도메인 - 인증·회원·프로필·공통설정]] | [[Policies]] §1·§2, [[API Contracts]], [[System Architecture]] §인증·인가 |
-| B | hospital, search, publicdata, ai | [[B 도메인 - 병원·검색·공공데이터·AI]] | [[Policies]] §3·§4, [[ERD Spec Decisions]], [[Caching Strategy]], [[API Contracts]] |
-| C | reservation, 배포 | [[C 도메인 - 예약·배포]] | [[Policies]] §3, [[Concurrency Strategy]], [[ERD Spec Decisions]] #6, [[TechStack]] |
-| D | payment, notification | [[D 도메인 - 결제·알림]] | [[Policies]] §5·§6, [[ERD Spec Decisions]] #4·#5·#10, [[API Contracts]] |
+| A | member, pet, global, 배포 | [[A 도메인 - 인증·회원·프로필·공통설정·배포]] | [[Policies]] §1·§2, [[API Contracts]], [[System Architecture]] §인증·인가 |
+| B | hospital, search, publicdata, ai, review | [[B 도메인 - 병원·검색·공공데이터·AI]] | [[Policies]] §3·§4, [[ERD Spec Decisions]], [[Caching Strategy]], [[API Contracts]] |
+| C | reservation, scheduler | [[C 도메인 - 예약·스케줄러]] | [[Policies]] §3, [[Concurrency Strategy]], [[ERD Spec Decisions]] #6, [[TechStack]] |
+| D | payment, notification, chat | [[D 도메인 - 결제·알림·채팅]] | [[Policies]] §5·§7, [[ERD Spec Decisions]] #4·#5·#11·#15·#16, [[API Contracts]] |
  
 ## AI가 구현할 때 주의할 점
  

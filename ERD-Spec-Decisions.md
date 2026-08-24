@@ -93,4 +93,4 @@ PG 웹훅은 재전송될 수 있어 `UNIQUE(webhook_id)`(PortOne Standard Webho
 - 관계 다이어그램: [[ERD]]
 - 상태 enum·정책 전반: [[Policies]]
 - 결제·예약 API: [[API Contracts]]
-- 결제 도메인 상세: [[D 도메인 - 결제·알림]]
+- 결제 도메인 상세: [[D 도메인 - 결제·알림·채팅]]
