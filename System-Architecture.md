@@ -10,8 +10,10 @@
 - **MySQL** — 회원·병원·예약·결제 트랜잭션 데이터.
 - **Redis** — Refresh Token 저장, 검색 원격 캐시([[Caching Strategy]]). 동시성은 낙관적 락이라 Redis 분산 락은 쓰지 않습니다.
 - **LLM** — 증상 → 진료역량 구조화, 검색 Tool 호출. 외부 서비스.
-- **PortOne V2** — 빌링키 발급·후불 결제 승인·단건 조회.
-병원 공공데이터 API는 배치 수집원으로만 쓰고 런타임 검색 경로에는 개입하지 않습니다. 검색은 항상 자체 DB를 대상으로 합니다.
+- **PortOne V2** — 빌링키 발급·후불 결제 승인·단건 조회·환불(전액 취소).
+- **SMTP / S3 호환 스토리지** — 이메일 인증·비밀번호 재설정(`EmailGateway`), 반려동물 프로필 이미지(`ImageStorageGateway`, presigned URL).
+
+실시간 경로는 두 가지입니다 — 예약·결제·노쇼 알림은 서버→클라이언트 **단방향 SSE**(#40), 병원↔회원 예약당 채팅은 **native WebSocket + STOMP**(`/ws/chat`, PR #151)입니다. 병원 공공데이터 API는 배치 수집원으로만 쓰고 런타임 검색 경로에는 개입하지 않습니다. 검색은 항상 자체 DB를 대상으로 합니다.
  
 ```
 [클라이언트]
@@ -42,10 +44,10 @@ com.doctorpet
     ├── pet              반려동물 프로필(PetProfile)
     ├── hospital         병원 마스터·진료역량·예약 슬롯
     ├── search           병원 검색(QueryDSL)
-    ├── reservation      예약 요청·승인/거절·상태 전이·노쇼·이력
-    ├── payment          결제수단(빌링키)·후불 결제·오프라인 정산
+    ├── reservation      예약 요청·승인/거절·상태 전이·노쇼·대기열·채팅
+    ├── payment          결제수단(빌링키)·후불 결제·항목화·영수증·환불·정정 재청구·오프라인 정산
     ├── ai               증상 → 진료역량 추천·Tool Calling
-    ├── notification     알림
+    ├── notification     알림(SSE, 수신자 회원/병원)
     └── publicdata       공공데이터 배치 적재
 ```
  
@@ -57,6 +59,8 @@ com.doctorpet
  
 **역할·인가**: 역할은 `GUARDIAN`(보호자), `HOSPITAL_STAFF`(병원 스태프)입니다. 사용자 식별은 항상 `@AuthenticationPrincipal`로만 하고, 요청 body/query/path의 `memberId`·`hospitalId`는 신뢰하지 않습니다. 병원 스태프의 예약·결제 접근은 로그인 계정 소속 병원과 대상 건의 병원이 같은지 서버가 재검증한 뒤 허용합니다. 병원 스태프 계정은 회원가입이 아니라 제휴 병원 더미 데이터와 함께 **시드로 생성**됩니다(소속 `hospital_id` 포함) — 병원 회원가입·직원 관리 자체는 범위 밖입니다.
  
+**이메일 인증·비밀번호 재설정**: 가입 시 이메일 인증 필수(인증 전 로그인 403). 비밀번호 재설정 성공 시 기존 Refresh Token 삭제 + 이미 발급된 Access Token 무효화(발급 시각 비교). 같은 무효화 검사를 STOMP 채팅 CONNECT에도 적용합니다(SA §6-4).
+
 **탈퇴와 재가입**: 탈퇴는 Soft Delete(`deleted_at`)입니다. 이메일 중복 검사·로그인은 활성 회원만 대상으로 하므로 탈퇴 후 동일 이메일로 재가입할 수 있습니다. 탈퇴 시 `email`을 고유한 익명 값으로 치환하고(§4-2 `withdrawn_{memberId}@deleted.doctorpet`) 원 이메일을 반환하므로, `email UNIQUE` 제약을 그대로 유지하면서 부분 인덱스 없이도 재가입이 가능합니다.
  
 ## 공통 응답·예외
@@ -156,15 +160,16 @@ sequenceDiagram
 - 회원·거래 데이터는 물리 삭제하지 않고(Soft Delete) 활성 기준으로 조회합니다.
 - AI 증상 원문은 30일 보존 + 패턴 마스킹.
 - 데모 고지: 실제 병원명·주소가 노출되므로 학습용 데모임을 상단 고정 배너와 예약/접수 실행 직전 확인 단계 두 곳에서 고지합니다.
-- (확장) 웹훅은 서명 검증 + `(payment_id, event_type)` 멱등.
-## 인프라·배포 (도전 과제)
+- 웹훅은 서명 검증 + `webhook_id` 멱등(재조회 선점으로 정확히 1회, [[ERD Spec Decisions]] #10).
+## 인프라·배포 (상당수 구현)
  
 - Docker 이미지화, docker-compose로 로컬(app+MySQL+Redis) 구성.
 - AWS EC2(앱), RDS(MySQL), ElastiCache(Redis).
 - GitHub Actions로 빌드·테스트 자동 실행, 이미지 빌드·배포.
+- **무중단 blue/green 배포 + nginx 컷오버**(`docs/architecture/DoctorPet-무중단배포.md`)와 **ALB 수평확장**(`DoctorPet-ALB-수평확장.md`)을 설계·구현.
 - k6로 검색·예약 처리량·응답시간을 캐싱·락 적용 전후로 비교([[Concurrency Strategy]], [[Caching Strategy]]).
-- 관찰성은 Spring Actuator + 로그(MVP 수준). Prometheus/Grafana는 여력에 따라 확장.
-- 실시간 메시징은 채팅 도입 여부에 따라 추후 재논의(SA 부록 A).
+- 관찰성: Spring Actuator를 관리 포트(8081)로 분리하고 **Prometheus + Grafana**를 별도 compose 프로젝트(`docker-compose.monitoring.yml`)로 운용.
+- 실시간 메시징은 알림 SSE·예약 채팅 WebSocket+STOMP로 확정·구현(SA §9-8·§9-12). 다중 인스턴스 fan-out은 후속.
 기술 스택 목록 자체는 [[TechStack]]에서 확인합니다.
  
 ## 관련 문서
