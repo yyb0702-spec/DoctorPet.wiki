@@ -2,9 +2,9 @@
 
 예약과 배포(인프라) 인수인계 문서입니다. 정본은 `docs/architecture/DoctorPet-SA.md` §5-1·§5-3·§8-5·§8-6·§9-3·§9-7·§9-9, 배포는 `docs/architecture/DoctorPet-무중단배포.md`·`DoctorPet-ALB-수평확장.md`, 최신 근거는 `docs/enhancement/예약.md`입니다.
 
-## 한 줄 설명
+## 개요
 
-"보호자의 예약 요청을 병원 승인형 상태 머신으로 관리하고, 동시 예약을 1건만 성립시키며, 노쇼·타임아웃을 스케줄러로 판정하고, 무중단으로 배포하는 영역"입니다.
+보호자의 예약 요청을 병원 승인형 상태 머신으로 관리합니다. 동시 예약을 제어하고, 노쇼·타임아웃은 스케줄러로 처리하며, 배포 환경도 함께 담당합니다.
 
 ## 왜 중요한가?
 
@@ -36,7 +36,7 @@ REQUESTED → CONFIRMED → CHECKED_IN → IN_TREATMENT → TREATMENT_COMPLETED
 
 병원 운영 웹은 결제 관리·미수금 대시보드를 상시 제공하며, 개별 슬롯 관리 화면은 일 단위 임시휴진 운영으로 대체합니다.
 
-## 구현 규칙
+## 구현 시 참고
 
 - **슬롯 점유는 낙관적 락**(실채택), 조건부 UPDATE는 비교 기준선. 예약 요청은 병원 행 `FOR UPDATE`(영업상태 OPEN 확인) 아래 `reservation_slots.version`으로 `OPEN → RESERVED`와 `REQUESTED` 저장을 원자화.
 - **슬롯–예약 1:N**: 거절·취소·타임아웃 시 `OPEN` 반환·재사용. NO_SHOW 시 슬롯 반환하지 않음.
@@ -48,14 +48,14 @@ REQUESTED → CONFIRMED → CHECKED_IN → IN_TREATMENT → TREATMENT_COMPLETED
 - **알림 발행은 `NotificationService.create()` 경유**(SSE 자동 전송). 예약 채팅(WebSocket)은 예약 도메인 소속.
 - **스케줄러**는 다중 인스턴스 대비(MySQL named lock), 실패 시 재구동.
 
-## 예외 상황
+## 주의할 점
 
 - 동일 슬롯 동시 예약(1건만 성립, 나머지 `ALREADY_RESERVED` 409)
 - 승인 타임아웃 자동 거절, 취소 시한(2시간 전) 경과
 - 노쇼 자동/수동 경합, 대기열 승급/수락/만료 경합, 병원 취소와 슬롯 반환 경합
 - 배포 중 구버전/신버전 혼재(마이그레이션 러너·트리거로 흡수)
 
-## 검증 기준 (STRICT — 동시성·통합 필수)
+## 확인할 내용
 
 - 100 스레드 동일 슬롯 요청 시 성공 1건·중복 예약 0건(`ExecutorService`+`CountDownLatch`, 실제 MySQL)
 - 대기열 등록/반환/승급 경합에서 `OPEN` 슬롯에 활성 대기열이 남지 않음

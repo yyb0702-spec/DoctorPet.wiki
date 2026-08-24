@@ -2,11 +2,11 @@
 
 병원↔회원 예약당 채팅의 흐름·인증·전송 계약 정본은 `docs/architecture/DoctorPet-SA.md` §8-9(API)·§9-12(설계)입니다. 이 문서는 그 요약이며, 구현 승격 이력은 `docs/enhancement/채팅.md`(PR #151)입니다.
 
-## 한 줄 설명
+## 개요
 
-"예약 1건당 1개 스레드로, 보호자와 병원이 실시간(WebSocket+STOMP)으로 대화하고, 끊기면 REST로 누락 메시지를 복구하는 기능"입니다.
+예약 1건마다 보호자와 병원이 하나의 대화 스레드로 소통합니다. 연결이 끊긴 경우에는 REST 조회로 누락 메시지를 다시 가져옵니다.
 
-## 범위·비범위
+## 지원 범위
 
 - **범위**: 예약당 1스레드, 텍스트 최대 1,000자, 실시간 송수신, 재연결 복구 조회, 읽음 처리(병원 단위 공유).
 - **비범위**: 상시 병원-회원 1:1 대화, 메시지 수정·사용자 삭제, 이미지·파일 첨부, 신고·차단, 자동응답, 타이핑 인디케이터, 다중 인스턴스 fan-out(후속).
@@ -23,7 +23,7 @@
 - **읽기 전용(조회만)**: `REJECTED`, `CANCELED`, `HOSPITAL_CANCELED`, `TREATMENT_COMPLETED`, `NO_SHOW`.
 - 종료 상태 전이와 메시지 저장은 같은 예약 행에서 직렬화합니다 — 종료가 먼저 확정되면 메시지를 저장하지 않고, 메시지 저장이 먼저면 종료 전이와 직렬화된 메시지가 남습니다.
 
-## 실시간 전송 (STOMP)
+## 연결과 전송 (STOMP)
 
 - 전용 `/ws/chat` HTTP Upgrade 경로만 HTTP 단계에서 JWT 없이 STOMP CONNECT까지 도달하도록 permitAll. native WebSocket + STOMP(SockJS fallback 없음).
 - 인증은 URL 쿼리 파라미터가 아니라 **STOMP CONNECT 프레임의 `Authorization: Bearer <accessToken>` 헤더**로. `ChatChannelInterceptor`가 검증해 인증 주체를 등록하고 만료·위조·Refresh Token·블랙리스트·미인증 CONNECT를 거부합니다.

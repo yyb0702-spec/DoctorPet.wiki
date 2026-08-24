@@ -2,9 +2,9 @@
 
 결제·알림 도메인 인수인계 문서입니다. 상태 머신 원본은 [[State Transitions]], 스키마 원본은 [[ERD]]·[[ERD Spec Decisions]], API 상세는 [[API Contracts]]와 `docs/architecture/DoctorPet-SA.md` §8-7·§8-8·§9-4를 따릅니다. MVP 이후 고도화의 최신 근거는 `docs/enhancement/결제.md`·`알림.md`입니다.
 
-## 한 줄 설명
+## 개요
 
-"진료가 끝난 뒤 등록된 빌링키로 후불 청구하고, 실패·오청구·정정 상황까지 안전하게 회수하며, 상태 변화를 실시간으로 알리는 영역"입니다.
+진료가 끝난 뒤 등록된 빌링키로 후불 청구하고, 실패·오청구·정정 상황을 처리합니다. 예약과 결제 상태 변화는 알림으로 전달합니다.
 
 ## 왜 중요한가?
 
@@ -43,7 +43,7 @@ PENDING → PENDING (미확정 시 정산 스케줄러가 재확정)
 - `POST /api/payments/webhook`
 - 알림: `GET /api/notifications`, `GET /api/notifications/unread-count`, `PATCH /api/notifications/read-all`, `PATCH /api/notifications/{id}/read`
 
-## 구현 규칙
+## 구현 시 참고
 
 - **금액은 서버가 산출한다.** 청구는 body로 `amount`를 받지 않고 `draftToken`만 받아 초안 항목 합계로 계산한다(0 초과 & 300만원 이하). 클라이언트 총액을 신뢰하지 않는다.
 - **멱등.** `merchant_payment_id`(UNIQUE)를 요청·재시도·조회에 동일 사용하고, 예약당 활성 결제 1건은 생성 컬럼 `active_reservation_id` UNIQUE로 DB가 강제한다.
@@ -54,7 +54,7 @@ PENDING → PENDING (미확정 시 정산 스케줄러가 재확정)
 - **금액 정정은 항목 수정이 아니라 정정 재청구 절차만 쓴다** — 이 경계가 이력 정합성과 우회 구현 방지를 함께 지킨다.
 - **알림은 스냅샷.** 목록 조회 시 연결 리소스를 조인·확장하지 않는다. 멱등 발행은 `dedup_key`(NULL 허용 UNIQUE)로 1건만 저장한다. 수신자는 `recipient_type`+`recipient_id`(병원은 병원 단위 공유 읽음). SSE는 커밋 후 티켓 인증으로 전송한다.
 
-## 예외 상황
+## 주의할 점
 
 - 결제 결과 미확정(타임아웃) — `PENDING` 유지, 정산 스케줄러 확정
 - 재시도 무의미 실패(한도초과·빌링키 만료·비활성 결제수단) — 즉시 `OFFLINE_REQUIRED`
@@ -64,7 +64,7 @@ PENDING → PENDING (미확정 시 정산 스케줄러가 재확정)
 - 대체된(비활성) 결제의 오프라인 정산 시도 — 활성 전제 위반 409
 - 영수증 발급 대상 아님(`PENDING`·`OFFLINE_REQUIRED`) — `RECEIPT_NOT_AVAILABLE`(409)
 
-## 검증 기준 (STRICT — 동시성·통합 필수)
+## 확인할 내용
 
 - 동일 예약 동시 청구에서 활성 결제 1건만 성립(실제 MySQL)
 - 셀프 복구·정정 재청구 동시 요청에서 활성 결제 1건만 성립, 원 결제는 이력 보존

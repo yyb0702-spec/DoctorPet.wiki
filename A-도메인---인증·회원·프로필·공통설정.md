@@ -2,13 +2,13 @@
 
 인증·회원·반려동물 프로필·공통 설정 인수인계 문서입니다. 정본은 `docs/architecture/DoctorPet-SA.md` §6·§8-1·§8-2, 스키마는 [[ERD]]·[[ERD Spec Decisions]] #1·#2, 최신 근거는 `docs/enhancement/회원.md`입니다.
 
-## 한 줄 설명
+## 개요
 
-"회원 가입·로그인·토큰·탈퇴와 반려동물 프로필을 책임지고, 다른 모든 도메인이 신뢰하는 인증 주체(`@AuthenticationPrincipal`)를 제공하는 영역"입니다.
+회원 가입·로그인·토큰·탈퇴와 반려동물 프로필을 담당합니다. 다른 도메인에는 인증 주체(`@AuthenticationPrincipal`)를 제공합니다.
 
 ## 왜 중요한가?
 
-모든 도메인이 이 도메인의 인증 결과를 신뢰합니다. 요청의 `memberId`·`hospitalId`를 절대 믿지 않고 토큰에서만 신원을 얻으며, 세션 무효화가 한 곳이라도 새면(예: 채팅 WebSocket) 계정 탈취 복구가 무력화됩니다.
+모든 도메인이 이 도메인의 인증 결과를 사용합니다. 요청의 `memberId`·`hospitalId`는 신뢰하지 않고 토큰에서만 신원을 확인합니다. 세션 무효화가 채팅 WebSocket 같은 경로에서 빠지면 계정 탈취 복구가 불완전해질 수 있습니다.
 
 ## 주요 책임
 
@@ -26,7 +26,7 @@
 - `GET|PATCH|DELETE /api/members/me`
 - `POST|GET /api/pets`, `GET|PATCH|DELETE /api/pets/{petId}`, `POST /api/pets/{petId}/image/upload-url`
 
-## 구현 규칙
+## 구현 시 참고
 
 - **신원은 토큰에서만.** `JwtAuthenticationFilter`가 검증 후 `MemberPrincipal`을 세우고 Controller는 `@AuthenticationPrincipal`로 받는다. 요청 body/query/path의 `memberId`를 신뢰하지 않는다.
 - **가입 필수 4종**: email·password·nickname·phone(국내 휴대폰 형식, 정규식은 두 하이픈 자리를 독립 허용하지 않는다). phone 컬럼은 NULL 허용(기존 회원 백필 없음).
@@ -38,7 +38,7 @@
 - **탈퇴**: Soft Delete + email 익명화 + phone null. 활성 예약·미수금 있으면 보류(409). 재가입은 활성 기준 이메일 검사로 허용.
 - **반려동물 프로필**: Soft Delete, 예약에 이름·종 스냅샷 보존. 이미지는 발급→S3 직접 PUT→PATCH 확정 2단계, 저장 직전 스킴·호스트·petId 네임스페이스 검증(`INVALID_IMAGE_URL`).
 
-## 예외 상황
+## 주의할 점
 
 - 활성 회원 이메일 중복 가입(409) / 미인증 로그인(403) / 폐기 Refresh Token 재사용(전체 세션 무효화 401)
 - 계정 탈취 복구 시나리오 — 재설정 후 공격자 잔존 세션·Access Token·채팅 연결 차단
