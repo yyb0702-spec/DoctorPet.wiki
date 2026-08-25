@@ -163,10 +163,10 @@ sequenceDiagram
 - 웹훅은 서명 검증 + `webhook_id` 멱등(재조회 선점으로 정확히 1회, [[ERD Spec Decisions]] #10).
 ## 인프라·배포 (상당수 구현)
  
-- Docker 이미지화, docker-compose로 로컬(app+MySQL+Redis) 구성.
-- AWS EC2(앱), RDS(MySQL), ElastiCache(Redis).
-- GitHub Actions로 빌드·테스트 자동 실행, 이미지 빌드·배포.
-- **무중단 blue/green 배포 + nginx 컷오버**(`docs/architecture/DoctorPet-무중단배포.md`)와 **ALB 수평확장**(`DoctorPet-ALB-수평확장.md`)을 설계·구현.
+- Docker 이미지화, docker-compose로 로컬(app+MySQL+Redis) 구성. 운영은 AWS EC2(앱, Docker Compose), RDS(MySQL), ElastiCache(Valkey, Redis 호환)로 관리형 이관 완료.
+- 백엔드 공개 도메인은 `https://api.doctorpet.click`(nginx가 HTTP 80·구 포트 8080을 443으로 리다이렉트, Let's Encrypt + crontab 자동 갱신). 프론트는 Vercel.
+- **CD**: GitHub Actions. `develop` push → CI 통과 → 이미지 빌드 → **GHCR** 푸시 → EC2에 **SSH**로 접속해 자동 배포.
+- **무중단 blue/green**: Docker Compose로 `app-blue`·`app-green`을 운영하고, 새 버전이 **10초 간격 최대 18회(최대 3분) 헬스체크**를 통과해야 nginx가 트래픽을 전환한다(`docs/architecture/DoctorPet-무중단배포.md`). **ALB 수평확장**(`DoctorPet-ALB-수평확장.md`)은 별도 설계. 배포 상세는 [[A 도메인 - 인증·회원·프로필·공통설정·배포]].
 - k6로 검색·예약 처리량·응답시간을 캐싱·락 적용 전후로 비교([[Concurrency Strategy]], [[Caching Strategy]]).
 - 관찰성: Spring Actuator를 관리 포트(8081)로 분리하고 **Prometheus + Grafana**를 별도 compose 프로젝트(`docker-compose.monitoring.yml`)로 운용.
 - 실시간 메시징은 알림 SSE·예약 채팅 WebSocket+STOMP로 확정·구현(SA §9-8·§9-12). 다중 인스턴스 fan-out은 후속.

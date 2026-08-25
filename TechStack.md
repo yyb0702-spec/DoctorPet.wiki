@@ -38,10 +38,11 @@
 
 ## 인프라·배포 (상당수 구현)
 
-- Docker — 이미지화, docker-compose로 로컬(app+MySQL+Redis) 구성
-- AWS EC2(앱), RDS(MySQL), ElastiCache(Redis)
-- GitHub Actions — 빌드·테스트 자동 실행, 이미지 빌드·배포
-- **무중단 blue/green 배포 + nginx 컷오버 / ALB 수평확장**(`docs/architecture/DoctorPet-무중단배포.md`, `DoctorPet-ALB-수평확장.md`)
+- Docker — 이미지화, docker-compose로 로컬(app+MySQL+Redis) 구성. 운영은 EC2에서 Docker Compose로 앱 구동
+- AWS EC2(앱), RDS(MySQL), ElastiCache(Valkey), GHCR(이미지 레지스트리)
+- 백엔드 도메인 `api.doctorpet.click` — nginx 리버스 프록시(80·8080 → 443), Let's Encrypt HTTPS + crontab 자동 갱신. 프론트는 Vercel
+- GitHub Actions — 빌드·테스트 자동 실행, `develop` push 시 이미지 빌드·GHCR 푸시 후 EC2에 SSH 자동 배포
+- **무중단 blue/green 배포 + nginx 컷오버**(app-blue/app-green, 헬스체크 통과 후 전환) / **ALB 수평확장**(`docs/architecture/DoctorPet-무중단배포.md`, `DoctorPet-ALB-수평확장.md`)
 - k6 — 검색·예약 처리량·응답시간을 캐싱·락 적용 전후로 비교([[Concurrency Strategy]], [[Caching Strategy]])
 - 관찰성: Spring Actuator(관리 포트 8081 분리) + **Prometheus + Grafana**(별도 `docker-compose.monitoring.yml` 프로젝트로 분리)
 
