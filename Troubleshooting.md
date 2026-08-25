@@ -51,33 +51,29 @@
 
 ## D 도메인 — 결제·알림·채팅
 
-### 결제 타임아웃에 무조건 재시도했다가 이중 청구 위험
+### 결제 타임아웃에 재시도 걸었다가 이중 청구 날 뻔
 
-- **증상**: PortOne 승인 요청이 타임아웃 나면 재시도 로직이 승인을 다시 보내, 같은 진료비가 두 번 청구될 수 있었다.
-- **환경**: prod / PortOne 청구 경로.
-- **원인**: 타임아웃은 "실패"가 아니라 "결과 미확정"인데 이를 실패로 보고 재시도했다. 첫 요청이 이미 승인됐으면 중복 승인이 된다.
-- **해결**: 타임아웃이면 상태를 건드리지 않고 `PENDING`으로 둔다. 정산 스케줄러가 나중에 단건 조회로 `PAID`/`OFFLINE_REQUIRED`를 확정한다. 재시도가 유효한 원인(네트워크 등)만 제한 횟수 재시도하고, 소진 뒤에도 성공이 확인 안 되면 `OFFLINE_REQUIRED`로 넘기지 말고 `PENDING`을 유지한다.
-- **관련**: SA §9-4, [[D 도메인 - 결제·알림·채팅]]
+- **증상**: PortOne 승인이 타임아웃 나면 재시도가 승인을 또 보내서 같은 금액이 두 번 나갈 수 있음.
+- **환경**: prod / PortOne 청구.
+- **원인**: 타임아웃을 실패로 처리했는데 사실은 결과를 모르는 것뿐이다. 이미 승인됐을 수 있어 재시도하면 중복 승인.
+- **해결**: 타임아웃이면 그냥 `PENDING`으로 두고 정산 스케줄러가 나중에 단건 조회로 확정하게 함. 재시도는 네트워크 오류처럼 의미 있을 때만 하고, 소진 후에도 결과를 못 받으면 `OFFLINE_REQUIRED`로 넘기지 말고 `PENDING` 유지.
+- **관련**: SA §9-4
 
-### 알림 유형을 추가하니 기존 DB에서만 그 유형 저장이 실패
+### 알림에 유형 하나 추가했더니 운영 DB에서만 저장 실패
 
-- **증상**: `notifications.type`에 새 값을 추가한 뒤 신규 DB는 멀쩡한데 기존 배포 DB에서만 해당 유형 INSERT가 `Data truncated for column 'type'`(MySQL 1265)로 깨졌다.
+- **증상**: `notifications.type`에 값 추가하고 배포했더니 신규 DB는 되는데 기존 DB에서만 그 유형 INSERT가 `Data truncated for column 'type'`(MySQL 1265)로 터짐.
 - **환경**: prod(기존 스키마) / MySQL.
-- **원인**: `@Enumerated(STRING)`이 Hibernate에서 native ENUM 컬럼으로 만들어져 있었고 `ddl-auto=update`는 기존 ENUM 정의를 넓혀주지 않는다. enum에 값만 추가하면 기존 DB의 허용 목록에는 그 값이 없어 저장만 실패한다.
-- **해결**: 컬럼을 `VARCHAR(40)`으로 바꿨다(`@JdbcTypeCode(SqlTypes.VARCHAR)`). 기존 DB는 전용 러너가 한 번 전환하고, Hibernate가 같이 만든 CHECK 제약도 드롭한다(안 지우면 값 추가 시 오류가 3819로 이름만 바뀐다). 전환 후로는 유형 추가에 DDL이 필요 없다.
-- **관련**: 이슈 #176, PR #199 / SA §4 notifications
+- **원인**: enum이 native ENUM 컬럼으로 잡혀 있는데 `ddl-auto=update`가 ENUM 목록을 안 넓혀준다. 새 값이 기존 DB 허용 목록에 없어서 저장만 깨짐.
+- **해결**: 컬럼을 `VARCHAR(40)`으로 바꿈(`@JdbcTypeCode(SqlTypes.VARCHAR)`). 기존 DB는 러너가 한 번 전환하고, Hibernate가 같이 만들어 둔 CHECK 제약도 같이 드롭(안 지우면 에러 번호만 3819로 바뀜). 이후로는 값 추가에 DDL 안 건드려도 됨.
+- **관련**: 이슈 #176, PR #199
 
-### 비밀번호를 재설정해도 채팅은 옛 토큰으로 계속 연결됨
+### 비번 재설정해도 채팅은 옛 토큰으로 계속 붙어 있음
 
-- **증상**: 계정 탈취 대응으로 비밀번호를 재설정하면 HTTP API는 막히는데, 이미 열려 있던 채팅 WebSocket은 재설정 이전 Access Token으로 계속 메시지를 주고받았다.
+- **증상**: 비밀번호를 재설정하면 HTTP API는 바로 막히는데, 이미 붙어 있던 채팅 WebSocket은 옛 Access Token으로 계속 메시지가 오감.
 - **환경**: prod / STOMP `/ws/chat`.
-- **원인**: `/ws/chat`은 HTTP Upgrade 단계에서 permitAll이라 `JwtAuthenticationFilter`를 타지 않는다. 재설정 무효화 검사가 HTTP 필터에만 있어 채팅 경로엔 걸리지 않았다.
-- **해결**: `ChatChannelInterceptor`(CONNECT)와 `ChatSessionAuthenticationStore`(프레임마다 재검사)에 같은 무효화 검사(로그아웃·탈퇴·비밀번호 재설정 이전 발급)를 직접 넣어, 무효 토큰이면 이후 송신·구독·수신을 모두 끊었다.
-- **관련**: 이슈 #181 / SA §6-4·§9-12
-
-## 빌드 / 테스트 / CI
-
-<!-- Gradle·JUnit·통합 테스트(실제 MySQL+Redis 필요)·CI 관련 항목 -->
+- **원인**: `/ws/chat`은 Upgrade 단계가 permitAll이라 `JwtAuthenticationFilter`를 안 탄다. 무효화 검사가 HTTP 필터에만 있어서 채팅엔 안 걸렸음.
+- **해결**: `ChatChannelInterceptor`(CONNECT)랑 `ChatSessionAuthenticationStore`(프레임마다)에 같은 무효화 검사를 직접 넣어서, 무효 토큰이면 그다음 송신·구독·수신을 다 끊음.
+- **관련**: 이슈 #181, SA §6-4·§9-12
 
 ## 배포 / 인프라
 

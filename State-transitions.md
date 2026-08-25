@@ -96,6 +96,47 @@ stateDiagram-v2
 - **REFUNDED**: 오청구 전액 환불(#37). 빌링키 자동결제(`PAID`)만의 종착 상태이며, `OFFLINE_PAID`는 환불 대상이 아닙니다(현장 수납분 환불은 범위 밖). 환불 진행 중을 나타내는 중간 상태는 두지 않습니다.
 - **재청구(대체)와 활성 결제**: 정정 재청구·셀프 복구가 도입되어 예약당 결제는 **1:N**입니다. "활성"은 상태가 아니라 **`superseded_at IS NULL`**로 판정합니다. 대체는 `OFFLINE_REQUIRED`(셀프 복구, `recovery_of`)와 `REFUNDED`(정정 재청구, `correction_of`)에서만 허용하며, `PAID`·`OFFLINE_PAID`는 대체하지 않습니다. 재청구는 새 상태값이나 역방향 전이를 만들지 않고, 원 결제를 `superseded_at`으로 비활성화한 뒤 새 `PENDING` 결제 행을 만듭니다([[ERD Spec Decisions]] #5, [[Policies]] §5).
 
+### 결제 청구·실패·재청구 흐름
+
+상태 머신만으로는 드러나지 않는 청구 시도의 분기(타임아웃·재시도·오프라인 전환·정산 스케줄러 확정)와 재청구(셀프 복구·정정) 경로입니다(SA §9-4).
+
+```mermaid
+flowchart TD
+    A[진료 완료 · 병원 청구<br/>draftToken] --> B[merchant_payment_id 생성<br/>PENDING 선기록]
+    B --> C{결제수단 ACTIVE?}
+    C -- 아니오 --> OR[OFFLINE_REQUIRED]
+    C -- 예 --> D[PortOne 빌링키 승인 요청<br/>트랜잭션 밖]
+    D --> E{승인 결과}
+    E -- 성공·금액 일치 --> PAID[PAID]
+    E -- PAID이나 금액 불일치·pgId 없음 --> P1[사유 기록 후 PENDING 유지]
+    E -- 타임아웃·미확정 --> P2[PENDING 유지]
+    E -- 재시도 유효<br/>네트워크·일시장애 --> R[제한 재시도 최대 3회]
+    E -- 재시도 무의미<br/>한도초과·만료·비활성 --> OR
+    R --> R2{소진 후 단건 조회}
+    R2 -- PAID --> PAID
+    R2 -- 실패 확인 --> OR
+    R2 -- 여전히 미확정 --> P2
+    P1 --> S[정산 스케줄러<br/>단건 조회로 확정]
+    P2 --> S
+    S -- PAID --> PAID
+    S -- 실패 확인 --> OR
+    OR --> OS[병원 오프라인 수납] --> OP[OFFLINE_PAID]
+    OR -. 보호자 셀프 복구<br/>recovery_of .-> NEW[새 PENDING 결제<br/>원 결제 supersede]
+    PAID -. 오청구 전액 환불 .-> REF[REFUNDED]
+    REF -. 정정 재청구<br/>correction_of .-> NEW
+    NEW --> B
+
+    classDef ok fill:#e6f4ea,stroke:#34a853,color:#1a2027;
+    classDef off fill:#fff3e0,stroke:#ef6c00,color:#1a2027;
+    classDef pend fill:#fffde7,stroke:#f9a825,color:#1a2027;
+    class PAID,OP ok;
+    class OR,OS off;
+    class P1,P2,S pend;
+```
+
+- 타임아웃·미확정은 무조건 재시도하거나 오프라인으로 넘기지 않고 `PENDING`으로 두며, 정산 스케줄러가 단건 조회로 확정합니다. `OFFLINE_REQUIRED`는 자동결제 실패가 확인됐을 때만 확정합니다.
+- 재청구(셀프 복구·정정)는 원 결제를 `superseded_at`으로 대체한 뒤 새 `PENDING` 결제로 다시 들어갑니다. 대체·재청구는 조건부 UPDATE로 예약당 활성 결제 1건만 성립합니다([[ERD Spec Decisions]] #5).
+
 ## 예약 슬롯 상태 (SlotStatus)
 
 `OPEN → RESERVED`(예약 요청 성립) / `RESERVED → OPEN`(거절·보호자 취소·병원 확정 예약 취소 시 반환). NO_SHOW 시엔 슬롯을 반환하지 않습니다 — 예약시각이 이미 지나 재판매 가치가 없으므로 `RESERVED`(소비)로 유지합니다. 정정(NO_SHOW→CHECKED_IN) 때도 슬롯 상태는 그대로입니다. 대기열 `OFFERED`가 남아 있는 동안에도 `RESERVED`를 유지합니다.
