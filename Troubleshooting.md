@@ -57,7 +57,7 @@
 - **환경**: prod / PortOne 청구.
 - **원인**: 타임아웃을 실패로 처리했는데 사실은 결과를 모르는 것뿐이다. 이미 승인됐을 수 있어 재시도하면 중복 승인.
 - **해결**: 타임아웃이면 그냥 `PENDING`으로 두고 정산 스케줄러가 나중에 단건 조회로 확정하게 함. 재시도는 네트워크 오류처럼 의미 있을 때만 하고, 소진 후에도 결과를 못 받으면 `OFFLINE_REQUIRED`로 넘기지 말고 `PENDING` 유지.
-- **관련**: SA §9-4
+- **관련**: SA §9-4 · 전체 분기는 [[State Transitions]]의 "결제 청구·실패·재청구 흐름" 플로우차트 참고
 
 ### 알림에 유형 하나 추가했더니 운영 DB에서만 저장 실패
 
@@ -74,6 +74,21 @@
 - **원인**: `/ws/chat`은 Upgrade 단계가 permitAll이라 `JwtAuthenticationFilter`를 안 탄다. 무효화 검사가 HTTP 필터에만 있어서 채팅엔 안 걸렸음.
 - **해결**: `ChatChannelInterceptor`(CONNECT)랑 `ChatSessionAuthenticationStore`(프레임마다)에 같은 무효화 검사를 직접 넣어서, 무효 토큰이면 그다음 송신·구독·수신을 다 끊음.
 - **관련**: 이슈 #181, SA §6-4·§9-12
+
+```mermaid
+sequenceDiagram
+    participant U as 옛 세션(재설정 이전 토큰)
+    participant H as HTTP API
+    participant W as 채팅 /ws/chat (STOMP)
+    Note over U,W: 피해자가 비밀번호 재설정
+    U->>H: 옛 Access Token으로 요청
+    H-->>U: 401 (JwtAuthenticationFilter가 무효화)
+    U->>W: 옛 토큰으로 메시지 전송
+    W-->>U: 수정 전 — 그대로 전달됨 (필터 안 탐)
+    Note over W: 수정 후 — 인터셉터가 프레임마다 무효화 검사
+    U->>W: 옛 토큰으로 메시지 전송
+    W-->>U: 차단
+```
 
 ## 배포 / 인프라
 
