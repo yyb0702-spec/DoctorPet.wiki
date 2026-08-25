@@ -2,6 +2,53 @@
  
 정본은 `docs/architecture/DoctorPet-SA.md`입니다. 이 문서는 그 요약이며, Entity·상태 머신·API·동시성·캐싱은 이미 [[ERD]], [[Policies]], [[API Contracts]], [[Concurrency Strategy]], [[Caching Strategy]]에서 다루므로 여기서는 그 외의 구조적인 내용(구성 요소, 패키지 구조, 인증·인가, 공통 응답/예외, 핵심 시퀀스, 보안, 인프라)만 정리합니다.
  
+## 전체 조감도
+
+```mermaid
+graph TB
+    User[사용자 브라우저]
+    Vercel[프론트엔드 · Vercel]
+    subgraph AWS["AWS (ap-northeast-2)"]
+      subgraph EC2["App EC2 · Docker Compose"]
+        Nginx["nginx · api.doctorpet.click<br/>80·8080 → 443"]
+        Blue[app-blue · Spring Boot]
+        Green["app-green (비활성)"]
+      end
+      Mon["Monitoring<br/>Prometheus+Grafana · :8081"]
+      RDS[(RDS MySQL)]
+      Valkey[(ElastiCache Valkey)]
+      S3[(S3 · 펫 이미지)]
+    end
+    subgraph Ext["외부 서비스"]
+      PortOne[PortOne · 결제]
+      OpenAI[OpenAI · AI 상담]
+      SMTP[SMTP · 이메일]
+    end
+    subgraph CICD["CI/CD"]
+      GHA[GitHub Actions]
+      GHCR[(GHCR)]
+    end
+
+    User -->|HTTPS| Vercel
+    User -->|"SSE 알림 / STOMP 채팅"| Nginx
+    User -.->|presigned PUT| S3
+    Vercel -->|api.doctorpet.click| Nginx
+    Nginx --> Blue
+    Nginx -.전환 대기.-> Green
+    Blue --> RDS
+    Blue --> Valkey
+    Blue -->|presigned 발급| S3
+    Blue --> PortOne
+    Blue --> OpenAI
+    Blue --> SMTP
+    Mon -->|scrape| Blue
+    GHA -->|develop push → 이미지| GHCR
+    GHA -->|SSH 배포| EC2
+    EC2 -->|pull| GHCR
+```
+
+> 실시간 경로는 알림 SSE(단방향)와 예약 채팅 WebSocket+STOMP 두 가지다. 배포 상세(GitHub Actions·GHCR·blue/green 헬스체크)는 [[A 도메인 - 인증·회원·프로필·공통설정·배포]], 도메인 코드 구조는 아래 패키지 구조 절을 참고.
+
 ## 구성 요소
  
 구성 요소는 다섯입니다.
